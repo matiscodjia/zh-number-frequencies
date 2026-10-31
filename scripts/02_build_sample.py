@@ -40,12 +40,13 @@ def load_langlinks() -> pd.DataFrame:
     ids, titles = [], []
     with gzip.open(RAW / "zhwiki-latest-langlinks.sql.gz", "rb") as f:
         for line in tqdm(f, desc="langlinks"):
-            if not line.startswith(b"INSERT INTO"):
+            if b",'en','" not in line:  # le dump met un tuple par ligne
                 continue
             for m in LL_RE.finditer(line):
                 ids.append(int(m.group(1)))
                 titles.append(UNESCAPE_RE.sub(r"\1", m.group(2).decode("utf-8", "replace")))
-    df = pd.DataFrame({"zh_id": ids, "en_title": titles}).drop_duplicates("zh_id")
+    df = pd.DataFrame({"zh_id": ids, "en_title": titles})
+    df = df[df["en_title"] != ""].drop_duplicates("zh_id")
     df.to_parquet(out)
     return df
 
