@@ -8,6 +8,12 @@ Stratégie
   41 fichiers du dump 20231101 (lecture distante, sans télécharger 20 Go).
 * « apparié » : paires (zh, en) dont l'article anglais est dans les groupes tirés et
   l'article chinois dans le dump zh 20231101 → même sujet dans les deux langues.
+  Les tables SQL étant plus récentes que le dump (celles de 2023 ne sont plus
+  publiées), un titre renommé depuis 2023 ne correspond plus. On apparie donc par
+  identifiants de page (stables lors d'un renommage), par deux voies réunies :
+    A. enwiki langlinks : id en -> titre zh actuel -> id zh (table page de zhwiki)
+    B. zhwiki langlinks : id zh -> titre en actuel -> titre du dump en
+  Seules les pages supprimées ou fusionnées depuis 2023 restent perdues.
 * « aléatoire » : N_TARGET articles zh tirés uniformément dans tout le dump zh, et
   N_TARGET articles en tirés dans les groupes lus (échantillon en grappes).
 
@@ -29,26 +35,41 @@ from config import (DATA, EN_ROW_GROUPS, EN_SHARDS, HF_REPO, N_TARGET, RAW,
                     RELEASE, SAMPLE, SEED, ZH_SHARDS)
 
 CACHE = DATA / "cache"
-LL_RE = re.compile(rb"\((\d+),'en','((?:[^'\\]|\\.)*)'\)")
+SQL_STR = rb"'((?:[^'\\]|\\.)*)'"
 UNESCAPE_RE = re.compile(r"\\(.)")
 
 
-def load_langlinks() -> pd.DataFrame:
-    out = CACHE / "langlinks_zh_en.parquet"
+def parse_sql(name: str, needle: bytes, pattern: bytes, columns: list[str]) -> pd.DataFrame:
+    """Extrait des tuples d'un dump SQL MediaWiki (un tuple par ligne), avec cache."""
+    out = CACHE / (name.replace(".sql.gz", "") + ".parquet")
     if out.exists():
         return pd.read_parquet(out)
-    ids, titles = [], []
-    with gzip.open(RAW / "zhwiki-latest-langlinks.sql.gz", "rb") as f:
-        for line in tqdm(f, desc="langlinks"):
-            if b",'en','" not in line:  # le dump met un tuple par ligne
-                continue
-            for m in LL_RE.finditer(line):
-                ids.append(int(m.group(1)))
-                titles.append(UNESCAPE_RE.sub(r"\1", m.group(2).decode("utf-8", "replace")))
-    df = pd.DataFrame({"zh_id": ids, "en_title": titles})
-    df = df[df["en_title"] != ""].drop_duplicates("zh_id")
+    rx = re.compile(pattern)
+    rows = []
+    with gzip.open(RAW / name, "rb") as f:
+        for line in tqdm(f, desc=name, mininterval=5):
+            if needle in line and (m := rx.match(line)):
+                rows.append(m.groups())
+    df = pd.DataFrame(rows, columns=columns)
+    for c in columns:
+        if c.endswith("_id"):
+            df[c] = df[c].astype(np.int64)
+        else:
+            df[c] = [UNESCAPE_RE.sub(r"\1", v.decode("utf-8", "replace")).replace("_", " ") for v in df[c]]
     df.to_parquet(out)
     return df
+
+
+def load_links() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    zh_ll = parse_sql("zhwiki-latest-langlinks.sql.gz", b",'en','",
+                      rb"\((\d+),'en'," + SQL_STR + rb"\)", ["zh_id", "en_title"])
+    en_ll = parse_sql("enwiki-latest-langlinks.sql.gz", b",'zh','",
+                      rb"\((\d+),'zh'," + SQL_STR + rb"\)", ["en_id", "zh_title"])
+    zh_page = parse_sql("zhwiki-latest-page.sql.gz", b",0,'",
+                        rb"\((\d+),0," + SQL_STR + rb",", ["zh_id", "zh_title"])
+    zh_ll = zh_ll[zh_ll["en_title"] != ""].drop_duplicates("zh_id")
+    en_ll = en_ll[en_ll["zh_title"] != ""].drop_duplicates("en_id")
+    return zh_ll, en_ll, zh_page
 
 
 def load_zh() -> pd.DataFrame:
@@ -69,7 +90,7 @@ def load_en_row_groups(rng: np.random.Generator) -> pd.DataFrame:
         n_rg = list(ex.map(lambda p: pq.ParquetFile(fs.open(p)).metadata.num_row_groups, paths))
     all_rg = [(p, g) for p, n in zip(paths, n_rg) for g in range(n)]
     print(f"dump anglais : {len(all_rg)} groupes de lignes")
-    picked = rng.choice(len(all_rg), size=EN_ROW_GROUPS, replace=False)
+    picked = rng.permutation(len(all_rg))[:EN_ROW_GROUPS]  # préfixe stable si on augmente N
     by_file: dict[str, list[int]] = {}
     for k in sorted(picked):
         p, g = all_rg[k]
@@ -94,18 +115,26 @@ def main() -> None:
     CACHE.mkdir(parents=True, exist_ok=True)
     SAMPLE.mkdir(parents=True, exist_ok=True)
 
-    ll = load_langlinks()
+    zh_ll, en_ll, zh_page = load_links()
     zh = load_zh()
     en = load_en_row_groups(rng)
-    print(f"langlinks zh→en : {len(ll):,} | articles zh : {len(zh):,} | articles en lus : {len(en):,}")
+    print(f"articles zh : {len(zh):,} | articles en lus : {len(en):,}")
+    print(f"liens zh→en : {len(zh_ll):,} | liens en→zh : {len(en_ll):,} | pages zh (ns 0) : {len(zh_page):,}")
 
-    zh_linked = zh.merge(ll, left_on="id", right_on="zh_id")
-    print(f"articles zh ayant un lien vers en : {len(zh_linked):,} ({len(zh_linked)/len(zh):.1%})")
-
-    pairs = (zh_linked[["id", "en_title"]].rename(columns={"id": "zh_id"})
-             .merge(en[["id", "title"]].rename(columns={"id": "en_id", "title": "en_title"}), on="en_title")
-             .drop_duplicates("en_id").drop_duplicates("zh_id"))
-    print(f"paires trouvées dans les groupes anglais tirés : {len(pairs):,}")
+    zh_ids, en_ids = set(zh["id"]), set(en["id"])
+    # voie A : id en -> titre zh actuel -> id zh
+    a = (en_ll[en_ll["en_id"].isin(en_ids)]
+         .merge(zh_page.drop_duplicates("zh_title"), on="zh_title")[["zh_id", "en_id"]])
+    a = a[a["zh_id"].isin(zh_ids)]
+    # voie B : id zh -> titre en actuel -> titre du dump en
+    b = (zh_ll[zh_ll["zh_id"].isin(zh_ids)]
+         .merge(en[["id", "title"]].rename(columns={"id": "en_id", "title": "en_title"}), on="en_title")
+         [["zh_id", "en_id"]])
+    pairs = pd.concat([a, b]).drop_duplicates()
+    pairs = pairs.drop_duplicates("en_id").drop_duplicates("zh_id")
+    ka, kb = set(map(tuple, a.values)), set(map(tuple, b.values))
+    print(f"paires : voie A {len(a):,} | voie B {len(b):,} | communes {len(ka & kb):,} "
+          f"| union (1-1) {len(pairs):,}")
     if len(pairs) > N_TARGET:
         pairs = pairs.sample(N_TARGET, random_state=SEED)
     pairs = pairs.reset_index(drop=True)

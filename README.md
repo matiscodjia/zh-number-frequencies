@@ -11,15 +11,15 @@ toutes lettres et en chiffres ?
 ## Données
 
 * Wikipédia chinois et anglais, version **20231101** (`wikimedia/wikipedia` sur Hugging Face).
-* Appariement thématique par les liens interlangues de zhwiki (table `langlinks`).
-* Échantillons de 30 000 articles par langue : appariés (mêmes sujets) et aléatoires.
+* Appariement thématique par identifiants de page, via les liens interlangues de zhwiki et enwiki (tables `langlinks`) et la table `page` de zhwiki.
+* Échantillons de 50 000 articles par langue : appariés (mêmes sujets) et aléatoires.
 
 ## Reproduire
 
 ```bash
 uv sync
 cd scripts
-uv run python 01_download.py      # dump zh (~1,7 Go) + langlinks (~290 Mo)
+uv run python 01_download.py      # dump zh (~1,7 Go) + tables SQL langlinks/page (~1,2 Go)
 uv run python 02_build_sample.py  # échantillons -> data/sample/, identifiants -> data/sample_ids.csv
 ```
 
