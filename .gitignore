@@ -8,3 +8,4 @@ data/cache/
 data/sample/
 data/*.log
 data/mentions/
+data/reference/
