@@ -211,31 +211,34 @@ md(r"""* **Dates.** En gardant les contextes calendaires (`tout`), la pente du c
 
 ## 5. Interprétation
 
-**Le patron est-il entièrement répliqué ?** Pour l'essentiel, oui, et de façon frappante :
+Dans l'ensemble, le patron de l'article se retrouve bien sur Wikipédia, en chinois comme en anglais, avec
+une nuance importante sur la pente.
 
-1. **Magnitude** : une loi de puissance décrit la fréquence des nombres 2–99 dans les deux langues
-   (R² ≈ 0,95). Mais l'exposant n'est pas universel : ≈ 2 pour les nombres écrits en mots, ≈ 1 pour les
-   chiffres, et ≈ 1,15–1,2 pour l'ensemble des mentions de Wikipédia. Le « 1/n² » de l'article concerne les
-   mots-nombres ; dans un corpus encyclopédique où les chiffres dominent (65–73 % des mentions), la
-   décroissance est plus douce. Cela s'accorde avec la référence Google Books en chiffres (−1,06).
-2. **Divisibilité** : multiples de 10 et de 5 nettement favorisés, effets plus faibles mais réels de 2 et 3,
-   aucun effet de 7 ; 24 > 26, 36 > 34 et 12 > 14 à magnitude presque égale. C'est le patron de l'article,
-   retrouvé dans une langue sans lien et dans une écriture non alphabétique.
-3. **Universalité** : en réunissant les formes, chinois et anglais sont presque indiscernables (pentes à
-   0,06 près, résidus corrélés à 0,96). Les nombres chinois sont pourtant **parfaitement réguliers**
-   (十一 = « dix-un ») alors que l'anglais a des formes lexicalisées (eleven, twelve, twenty) : la structure de
-   fréquence ne semble pas dépendre de la morphologie des noms de nombres. Cela appuie l'idée de l'article :
-   les fréquences reflètent la façon dont les **concepts** sont construits (1, +, ×) et l'usage qu'on en fait
-   (arrondir, compter par dizaines, grouper), plus que la forme des mots.
+La fréquence des nombres 2–99 suit une loi de puissance dans les deux langues (R² ≈ 0,95), mais l'exposant
+dépend de la forme d'écriture : il est proche de 2 pour les nombres écrits en mots, proche de 1 pour les
+chiffres, et vaut environ 1,15–1,2 quand on réunit tout. Le « 1/n² » de l'article porte sur des mots-nombres ;
+sur Wikipédia, où 65 à 73 % des mentions sont en chiffres, la décroissance est donc logiquement plus douce. La
+référence Google Books en chiffres va d'ailleurs dans le même sens (−1,06).
 
-**Différences intéressantes**
+Les effets de divisibilité sont, eux, très proches de ceux de l'article : les multiples de 10 et de 5 sont
+nettement surreprésentés, ceux de 2 et de 3 un peu moins, et on ne voit rien pour 7. À magnitude presque égale,
+24 l'emporte sur 26, 36 sur 34 et 12 sur 14. On retrouve donc ces effets dans une langue sans lien avec
+l'anglais et dans une écriture non alphabétique.
 
-* L'écart principal entre langues porte sur **la notation**, pas sur les nombres : conventions de style opposées
-  pour 2–9 et pour les grands nombres ronds.
-* Le chinois en caractères montre des **nombres culturels** (24, 36, 72, 99) ; or ces nombres sont aussi très
-  divisibles. On peut faire l'hypothèse que la culture retient de préférence les nombres faciles à construire,
-  ce qui rejoindrait l'argument compositionnel, mais nos données ne permettent pas de trancher.
-* Les arrondis sont un peu plus marqués en chinois (mult5 et mult10 légèrement supérieurs en chiffres).
+Le résultat qui nous a le plus surpris est la proximité entre les deux langues une fois les formes réunies :
+les pentes diffèrent de 0,06 et les résidus sont corrélés à 0,96. Or les noms de nombres chinois sont
+complètement réguliers (十一 se lit « dix-un »), alors que l'anglais a des formes lexicalisées comme eleven,
+twelve ou twenty. La morphologie des mots ne semble donc pas peser sur ces fréquences, ce qui va dans le sens
+de l'article : ce qui compte serait plutôt la façon dont les concepts se construisent (1, +, ×) et ce qu'on en
+fait (arrondir, compter par dizaines, grouper).
+
+Les différences entre les deux langues tiennent surtout à la notation. Les conventions de style sont opposées
+pour 2–9, que l'anglais écrit volontiers en lettres, et pour les grands nombres ronds, que le chinois écrit
+plus souvent en caractères. En caractères, le chinois fait aussi ressortir quelques nombres à valeur
+culturelle (24, 36, 72, 99). Ces nombres sont aussi très divisibles : on pourrait imaginer que la culture
+retient de préférence des nombres faciles à construire, mais nos données ne permettent pas de le vérifier.
+Enfin, les arrondis sont un peu plus marqués en chinois (multiples de 5 et de 10 légèrement plus fréquents
+en chiffres).
 
 ## 6. Difficultés rencontrées et limites
 
